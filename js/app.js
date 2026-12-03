@@ -5,8 +5,8 @@
   const peso = (n) => "\u20B1" + Number(n).toLocaleString("en-PH");
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  let catalogProducts = typeof PRODUCTS !== "undefined" ? PRODUCTS : [];
-  let catalogBestSellers = typeof BEST_SELLERS !== "undefined" ? BEST_SELLERS : [];
+  let products = typeof PRODUCTS !== "undefined" ? PRODUCTS : [];
+  let bestSellers = typeof BEST_SELLERS !== "undefined" ? BEST_SELLERS : [];
 
   async function loadCatalog() {
     try {
@@ -14,17 +14,17 @@
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data.products) && data.products.length > 0) {
-        catalogProducts = data.products;
+        products = data.products;
       }
       if (Array.isArray(data.bestSellers)) {
-        catalogBestSellers = data.bestSellers;
+        bestSellers = data.bestSellers;
       }
     } catch (_) {
       // Fallback to provisional js/data.js when running without API server
     }
   }
 
-  const byId = (id) => catalogProducts.find((p) => p.id === id);
+  const byId = (id) => products.find((p) => p.id === id);
   const SIZE_NAMES = { M: "Medium", L: "Large" };
   const MAX_QTY = 20;
 
@@ -123,7 +123,7 @@
   function initHome() {
     const wrap = $("#best-sellers");
     if (!wrap) return;
-    catalogBestSellers.map(byId).filter(Boolean).forEach((p) => {
+    bestSellers.map(byId).filter(Boolean).forEach((p) => {
       const a = document.createElement("a");
       a.className = "best-card";
       a.href = `order.html?item=${p.id}`;
@@ -141,7 +141,7 @@
       const q = search.value;
       Object.entries(grids).forEach(([cat, grid]) => {
         grid.replaceChildren();
-        const list = catalogProducts.filter((p) => p.cat === cat && matches(p, q));
+        const list = products.filter((p) => p.cat === cat && matches(p, q));
         list.forEach((p) => grid.appendChild(menuCard(p)));
         if (!list.length) {
           const none = document.createElement("p");
@@ -169,7 +169,7 @@
     /* grid */
     function renderGrid() {
       grid.replaceChildren();
-      const list = catalogProducts.filter((p) => (category === "all" || p.cat === category) && matches(p, search.value));
+      const list = products.filter((p) => (category === "all" || p.cat === category) && matches(p, search.value));
       list.forEach((p) => grid.appendChild(orderCard(p)));
       if (!list.length) {
         const none = document.createElement("p");

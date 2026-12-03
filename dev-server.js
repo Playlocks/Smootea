@@ -12,7 +12,7 @@ const path = require("path");
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
 
-const MIME_TYPES = {
+const MIME = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
@@ -29,7 +29,7 @@ const apiRoutes = {
   "/api/categories": require("./api/categories"),
   "/api/orders": require("./api/orders")
 };
-const orderByIdHandler = require("./api/orders/[id]");
+const orderById = require("./api/orders/[id]");
 
 function enhanceRes(res) {
   res.status = (code) => {
@@ -73,7 +73,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (urlPath.startsWith("/api/orders/")) {
       req.query = { id: decodeURIComponent(urlPath.slice("/api/orders/".length)) };
-      return orderByIdHandler(req, res);
+      return orderById(req, res);
     }
     return res.status(404).json({ error: "API route not found." });
   }
@@ -92,7 +92,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(err.code === "ENOENT" ? "Not Found" : "Server Error");
     }
     const ext = path.extname(filePath).toLowerCase();
-    res.setHeader("Content-Type", MIME_TYPES[ext] || "application/octet-stream");
+    res.setHeader("Content-Type", MIME[ext] || "application/octet-stream");
     res.end(content);
   });
 });
