@@ -1,5 +1,3 @@
-/* Smooteas Cafe: admin login + dashboard. Dashboard needs data.js loaded first.
-   NOTE: this login is front-end only (a demo). Real security needs a server. */
 (function () {
   "use strict";
 
@@ -9,9 +7,9 @@
   const $ = (sel, root = document) => root.querySelector(sel);
 
   const isLoggedIn = () => { try { return sessionStorage.getItem(SESSION_KEY) === "1"; } catch (e) { return false; } };
-  const setLoggedIn = (on) => { try { on ? sessionStorage.setItem(SESSION_KEY, "1") : sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* blocked */ } };
+  const setLoggedIn = (on) => { try { on ? sessionStorage.setItem(SESSION_KEY, "1") : sessionStorage.removeItem(SESSION_KEY); } catch (e) {  } };
 
-  /* ---------- Login ---------- */
+  
   function initLogin() {
     if (isLoggedIn()) { location.replace("admin.html"); return; }
     const form = $("#login-form");
@@ -46,7 +44,7 @@
     });
   }
 
-  /* ---------- Dashboard ---------- */
+  
   const peso = (n) => "\u20B1" + Number(n).toLocaleString("en-PH");
   const SECTIONS = { classic: "#grid-classic", premium: "#grid-premium" };
 

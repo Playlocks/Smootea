@@ -1,4 +1,3 @@
-/* Smooteas Cafe: cart + page behavior. Needs data.js loaded first. */
 (function () {
   "use strict";
 
@@ -20,7 +19,7 @@
         bestSellers = data.bestSellers;
       }
     } catch (_) {
-      // Fallback to provisional js/data.js when running without API server
+     
     }
   }
 
@@ -28,7 +27,7 @@
   const SIZE_NAMES = { M: "Medium", L: "Large" };
   const MAX_QTY = 20;
 
-  /* ---------- Cart (saved in localStorage, falls back to memory) ---------- */
+  
   const CART_KEY = "smooteas_cart_v1";
   let memoryCart = [];
   const Cart = {
@@ -41,7 +40,7 @@
     },
     save(items) {
       memoryCart = items;
-      try { localStorage.setItem(CART_KEY, JSON.stringify(items)); } catch (e) { /* storage blocked */ }
+      try { localStorage.setItem(CART_KEY, JSON.stringify(items)); } catch (e) {  }
     },
     add(id, size, qty) {
       const items = this.load();
@@ -62,7 +61,7 @@
     total() { return this.load().reduce((s, i) => s + this.lineTotal(i), 0); }
   };
 
-  /* ---------- Header nav (mobile) ---------- */
+  
   function initNav() {
     const toggle = $(".nav-toggle");
     const nav = $("#site-nav");
@@ -79,7 +78,7 @@
     });
   }
 
-  /* ---------- Shared product card markup ---------- */
+  
   function orderCard(p) {
     const el = document.createElement("div");
     el.className = "card card-order";
@@ -119,7 +118,7 @@
 
   const matches = (p, q) => !q || (p.name + " " + p.desc).toLowerCase().includes(q.toLowerCase().trim());
 
-  /* ---------- Home ---------- */
+  
   function initHome() {
     const wrap = $("#best-sellers");
     if (!wrap) return;
@@ -133,7 +132,7 @@
     });
   }
 
-  /* ---------- Menu page ---------- */
+  
   function initMenu() {
     const grids = { classic: $("#grid-classic"), premium: $("#grid-premium") };
     const search = $("#menu-search");
@@ -156,7 +155,7 @@
     render();
   }
 
-  /* ---------- Order page ---------- */
+  
   function initOrder() {
     const grid = $("#order-grid");
     const detail = $("#detail");
@@ -164,9 +163,9 @@
     const search = $("#order-search");
     const catBtns = $$(".cat-btn");
     let category = "all";
-    let current = null; // { product, size, qty }
+    let current = null;
 
-    /* grid */
+    
     function renderGrid() {
       grid.replaceChildren();
       const list = products.filter((p) => (category === "all" || p.cat === category) && matches(p, search.value));
@@ -199,7 +198,7 @@
       if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDetail(c.dataset.id); }
     });
 
-    /* detail panel */
+    
     const sizesEl = $("#sizes");
     const qtyOut = $("#qty-value");
     const minus = $("#qty-minus");
@@ -263,7 +262,7 @@
     $("#detail-back").addEventListener("click", () => { showView("grid"); renderGrid(); });
     $("#order-again").addEventListener("click", () => { showView("grid"); renderGrid(); window.scrollTo({ top: 0, behavior: "smooth" }); });
 
-    /* cart drawer */
+    
     const drawer = $("#drawer");
     const scrim = $("#scrim");
     const list = $("#drawer-list");
@@ -324,7 +323,7 @@
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drawer.classList.contains("open")) closeDrawer(); });
     drawer.setAttribute("inert", "");
 
-    /* start */
+    
     renderGrid();
     updateBadge();
     const wanted = new URLSearchParams(location.search).get("item");
@@ -341,7 +340,7 @@
     badge.hidden = n === 0;
     if (lastCount !== null && n > lastCount) {
       badge.classList.remove("bump");
-      void badge.offsetWidth; // restart animation
+      void badge.offsetWidth;
       badge.classList.add("bump");
     }
     lastCount = n;
@@ -349,7 +348,7 @@
     if (btn) btn.setAttribute("aria-label", `Open cart, ${n} item${n === 1 ? "" : "s"}`);
   }
 
-  /* ---------- Checkout ---------- */
+  
   function initCheckout() {
     const summary = $("#summary-list");
     const form = $("#checkout-form");
@@ -428,7 +427,7 @@
     });
   }
 
-  /* ---------- Boot ---------- */
+  
   document.addEventListener("DOMContentLoaded", async () => {
     initNav();
     await loadCatalog();

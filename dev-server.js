@@ -1,10 +1,3 @@
-/**
- * Local Development Server (zero dependencies)
- * ------------------------------------------
- * Serves static files and routes /api/* requests to the Vercel handlers
- * so you can test locally with `npm run dev` before using `vercel dev`.
- */
-
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
