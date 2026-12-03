@@ -23,6 +23,9 @@ h1, h2, h3, p { margin: 0; }
 :focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
+@keyframes pageFadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+main { animation: pageFadeIn .35s ease-out both; }
+@media (prefers-reduced-motion: reduce) { main { animation: none; } }
 
 /* ===== Header ===== */
 .site-header { position: sticky; top: 0; z-index: 50; background: var(--white); height: var(--header-h); display: flex; align-items: center; justify-content: space-between; padding: 0 28px; }
@@ -123,7 +126,7 @@ h1, h2, h3, p { margin: 0; }
 .card h3 { font-size: 21px; font-weight: 600; margin-bottom: 12px; }
 .card p { font-size: 15px; line-height: 1.35; color: var(--ink); max-width: 250px; }
 .card-order { cursor: pointer; }
-.card-order:hover { transform: translateY(-3px); background: #fafafa; }
+.card:hover, .card-order:hover { transform: translateY(-3px); background: #fafafa; }
 .price-pill { position: absolute; top: 18px; right: 18px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--white); color: var(--ink); padding: 3px 16px; font-size: 21px; text-decoration: none; box-shadow: 0 2px 2px rgba(0, 0, 0, .25); }
 .price-pill { transition: background .15s, color .15s; }
 .price-pill:hover, .price-pill:focus-visible { background: var(--ink); color: var(--white); }

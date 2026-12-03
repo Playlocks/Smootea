@@ -5,7 +5,26 @@
   const peso = (n) => "\u20B1" + Number(n).toLocaleString("en-PH");
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  const byId = (id) => PRODUCTS.find((p) => p.id === id);
+  let catalogProducts = typeof PRODUCTS !== "undefined" ? PRODUCTS : [];
+  let catalogBestSellers = typeof BEST_SELLERS !== "undefined" ? BEST_SELLERS : [];
+
+  async function loadCatalog() {
+    try {
+      const res = await fetch("/api/products");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.products) && data.products.length > 0) {
+        catalogProducts = data.products;
+      }
+      if (Array.isArray(data.bestSellers)) {
+        catalogBestSellers = data.bestSellers;
+      }
+    } catch (_) {
+      // Fallback to provisional js/data.js when running without API server
+    }
+  }
+
+  const byId = (id) => catalogProducts.find((p) => p.id === id);
   const SIZE_NAMES = { M: "Medium", L: "Large" };
   const MAX_QTY = 20;
 
@@ -77,10 +96,25 @@
   function menuCard(p) {
     const el = document.createElement("article");
     el.className = "card";
-    el.innerHTML = `<a class="price-pill" href="order.html?item=${p.id}" aria-label="Order ${p.name} from ${peso(p.prices.M)}">${peso(p.prices.M)}</a>
+    el.style.cursor = "pointer";
+    el.tabIndex = 0;
+    el.setAttribute("role", "link");
+    el.setAttribute("aria-label", `Order ${p.name}, from ${peso(p.prices.M)}`);
+    el.innerHTML = `<a class="price-pill" href="order.html?item=${p.id}" tabindex="-1">${peso(p.prices.M)}</a>
       <img src="${p.img}" alt="${p.name}" loading="lazy"><h3></h3><p></p>`;
     $("h3", el).textContent = p.name;
     $("p", el).textContent = p.desc;
+    el.addEventListener("click", (e) => {
+      if (!e.target.closest("a")) {
+        window.location.href = `order.html?item=${p.id}`;
+      }
+    });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        window.location.href = `order.html?item=${p.id}`;
+      }
+    });
     return el;
   }
 
@@ -90,7 +124,7 @@
   function initHome() {
     const wrap = $("#best-sellers");
     if (!wrap) return;
-    BEST_SELLERS.map(byId).filter(Boolean).forEach((p) => {
+    catalogBestSellers.map(byId).filter(Boolean).forEach((p) => {
       const a = document.createElement("a");
       a.className = "best-card";
       a.href = `order.html?item=${p.id}`;
@@ -108,7 +142,7 @@
       const q = search.value;
       Object.entries(grids).forEach(([cat, grid]) => {
         grid.replaceChildren();
-        const list = PRODUCTS.filter((p) => p.cat === cat && matches(p, q));
+        const list = catalogProducts.filter((p) => p.cat === cat && matches(p, q));
         list.forEach((p) => grid.appendChild(menuCard(p)));
         if (!list.length) {
           const none = document.createElement("p");
@@ -136,7 +170,7 @@
     /* grid */
     function renderGrid() {
       grid.replaceChildren();
-      const list = PRODUCTS.filter((p) => (category === "all" || p.cat === category) && matches(p, search.value));
+      const list = catalogProducts.filter((p) => (category === "all" || p.cat === category) && matches(p, search.value));
       list.forEach((p) => grid.appendChild(orderCard(p)));
       if (!list.length) {
         const none = document.createElement("p");
@@ -341,27 +375,64 @@
     }
     renderSummary();
 
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!form.checkValidity()) { form.reportValidity(); return; }
-      if (!Cart.count()) return;
-      const code = "SMT-" + String(Math.floor(1000 + Math.random() * 9000));
-      const name = $("#first-name").value.trim();
-      const paid = Cart.total();
-      Cart.clear();
-      content.hidden = true;
-      const done = $("#placed");
-      $("#placed-name").textContent = name;
-      $("#placed-code").textContent = code;
-      $("#placed-total").textContent = peso(paid);
-      done.hidden = false;
-      done.scrollIntoView({ behavior: "smooth", block: "start" });
+      const items = Cart.load();
+      if (!items.length) return;
+
+      const errEl = $("#checkout-error");
+      const submitBtn = $(".place-btn", form);
+      if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Placing Order..."; }
+
+      const payEl = $("input[name='pay']:checked", form);
+      const payload = {
+        customer: {
+          firstName: $("#first-name").value.trim(),
+          lastName: ($("#last-name") ? $("#last-name").value.trim() : ""),
+          phone: $("#phone").value.trim(),
+          email: ($("#email") ? $("#email").value.trim() : "")
+        },
+        paymentMethod: payEl ? payEl.value : "cash",
+        items: items.map((i) => ({ id: i.id, size: i.size, qty: i.qty }))
+      };
+
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.order) {
+          throw new Error(data.error || "Unable to place order. Please try again.");
+        }
+
+        const order = data.order;
+        Cart.clear();
+        content.hidden = true;
+        const done = $("#placed");
+        $("#placed-name").textContent = order.customer.firstName;
+        $("#placed-code").textContent = order.orderRef;
+        $("#placed-total").textContent = peso(order.totalAmount);
+        done.hidden = false;
+        done.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err.message || "Network error. Your cart has been preserved.";
+          errEl.hidden = false;
+        }
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Place Pickup Order"; }
+      }
     });
   }
 
   /* ---------- Boot ---------- */
-  document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("DOMContentLoaded", async () => {
     initNav();
+    await loadCatalog();
     const page = document.body.dataset.page;
     if (page === "home") initHome();
     if (page === "menu") initMenu();
