@@ -96,7 +96,6 @@
   function menuCard(p) {
     const el = document.createElement("article");
     el.className = "card";
-    el.style.cursor = "pointer";
     el.tabIndex = 0;
     el.setAttribute("role", "link");
     el.setAttribute("aria-label", `Order ${p.name}, from ${peso(p.prices.M)}`);
