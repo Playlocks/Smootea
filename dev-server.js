@@ -27,7 +27,10 @@ const MIME = {
 const apiRoutes = {
   "/api/products": require("./api/products"),
   "/api/categories": require("./api/categories"),
-  "/api/orders": require("./api/orders")
+  "/api/orders": require("./api/orders"),
+  "/api/admin/login": require("./api/admin/login"),
+  "/api/admin/products": require("./api/admin/products"),
+  "/api/admin/orders": require("./api/admin/orders")
 };
 const orderById = require("./api/orders/[id]");
 

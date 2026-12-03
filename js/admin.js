@@ -16,18 +16,33 @@
     if (isLoggedIn()) { location.replace("admin.html"); return; }
     const form = $("#login-form");
     const err = $("#login-error");
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const user = $("#login-user").value.trim();
       const pass = $("#login-pass").value;
-      if (user === ADMIN_USER && pass === ADMIN_PASS) {
-        setLoggedIn(true);
-        location.href = "admin.html";
-      } else {
+      try {
+        const res = await fetch("/api/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user, pass })
+        });
+        if (res.ok) {
+          setLoggedIn(true);
+          location.href = "admin.html";
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        err.textContent = data.error || "Incorrect username or password.";
+      } catch (_) {
+        if (user === ADMIN_USER && pass === ADMIN_PASS) {
+          setLoggedIn(true);
+          location.href = "admin.html";
+          return;
+        }
         err.textContent = "Incorrect username or password.";
-        $("#login-pass").value = "";
-        $("#login-pass").focus();
       }
+      $("#login-pass").value = "";
+      $("#login-pass").focus();
     });
   }
 
@@ -68,14 +83,21 @@
     const priceLine = () => { $(".a-price", el).textContent = `M ${peso(p.prices.M)} \u00B7 L ${peso(p.prices.L)}`; };
     priceLine();
 
-    $("input[type=checkbox]", el).addEventListener("change", (e) => {
+    $("input[type=checkbox]", el).addEventListener("change", async (e) => {
       p.available = e.target.checked;
       el.classList.toggle("off", !p.available);
       saveState();
       updateStats();
+      try {
+        await fetch("/api/admin/products", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: p.id, isAvailable: p.available })
+        });
+      } catch (_) {}
     });
 
-    $(".a-apply", el).addEventListener("click", () => {
+    $(".a-apply", el).addEventListener("click", async () => {
       const msg = $(".a-msg", el);
       const next = { ...p.prices };
       let changed = false, bad = false;
@@ -92,19 +114,115 @@
       saveState();
       priceLine();
       el.querySelectorAll("input[data-size]").forEach((inp) => { inp.value = ""; });
-      msg.textContent = "Price updated.";
+      try {
+        const res = await fetch("/api/admin/products", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: p.id, priceM: next.M, priceL: next.L })
+        });
+        if (!res.ok) throw new Error();
+        msg.textContent = "Price updated.";
+      } catch (_) {
+        msg.classList.add("err");
+        msg.textContent = "Saved locally, but failed to sync to database.";
+      }
     });
     return el;
   }
 
-  function initAdmin() {
+  async function initAdmin() {
     if (!isLoggedIn()) { location.replace("login.html"); return; }
+    try {
+      const res = await fetch("/api/admin/products");
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.products) && data.products.length > 0) {
+          ALL_PRODUCTS.length = 0;
+          data.products.forEach((p) => ALL_PRODUCTS.push({ ...p, available: p.isAvailable }));
+        }
+      }
+    } catch (_) {}
     Object.entries(SECTIONS).forEach(([cat, sel]) => {
       const grid = $(sel);
       ALL_PRODUCTS.filter((p) => p.cat === cat).forEach((p) => grid.appendChild(adminCard(p)));
     });
     updateStats();
+    loadOrders();
+    document.querySelectorAll(".admin-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll(".admin-tab").forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", String(on));
+        });
+        $("#tab-products").hidden = tab !== "products";
+        $("#tab-orders").hidden = tab !== "orders";
+      });
+    });
     $("#admin-logout").addEventListener("click", () => { setLoggedIn(false); location.href = "login.html"; });
+  }
+
+  async function loadOrders() {
+    const wrap = $("#admin-orders");
+    if (!wrap) return;
+    try {
+      const res = await fetch("/api/admin/orders");
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = Array.isArray(data.orders) ? data.orders : [];
+      wrap.replaceChildren();
+      if (!list.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "No orders yet.";
+        wrap.appendChild(empty);
+        return;
+      }
+      const statuses = ["Pending", "Confirmed", "Preparing", "Ready", "Completed", "Cancelled"];
+      list.forEach((o) => {
+        const card = document.createElement("article");
+        card.className = "o-card";
+        const name = `${o.customer.firstName} ${o.customer.lastName}`.trim();
+        card.innerHTML = `<div class="o-info"><h3></h3><p></p></div>
+          <div class="o-actions">
+            <select class="o-status" aria-label="Order status"></select>
+            <button type="button" class="o-remove">Remove</button>
+          </div>`;
+        $("h3", card).textContent = `${o.orderRef} — ${peso(o.totalAmount)}`;
+        $("p", card).textContent = `${name} (${o.customer.phone}) · ${o.paymentMethod.toUpperCase()}`;
+        const sel = $(".o-status", card);
+        statuses.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = s;
+          if (s === o.status) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.addEventListener("change", async () => {
+          await fetch("/api/admin/orders", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ orderRef: o.orderRef, status: sel.value })
+          });
+        });
+        $(".o-remove", card).addEventListener("click", async () => {
+          const res = await fetch("/api/admin/orders", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ orderRef: o.orderRef })
+          });
+          if (res.ok) {
+            card.remove();
+            if (!wrap.children.length) {
+              const empty = document.createElement("p");
+              empty.textContent = "No orders yet.";
+              wrap.appendChild(empty);
+            }
+          }
+        });
+        wrap.appendChild(card);
+      });
+    } catch (_) {}
   }
 
   document.addEventListener("DOMContentLoaded", () => {
